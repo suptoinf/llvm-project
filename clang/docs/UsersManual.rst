@@ -3585,6 +3585,65 @@ generation and profile use (which can lead to discarded counters in such
 functions). Using these APIs in the program's cold regions introduces less
 overhead and leads to more optimized code.
 
+Signal-Triggered Profile Dumping
+""""""""""""""""""""""""""""""""
+
+For long-running services, daemons, or programs that may not terminate
+normally, the PGO runtime can be configured to dump profile data upon
+receiving a specified signal, without requiring the program to exit.
+
+To enable this feature, set the ``LLVM_PROFILE_SIGNAL_DUMP`` environment
+variable to a signal name (e.g., ``SIGUSR1``) or signal number (e.g., ``10``):
+
+.. code-block:: console
+
+    $ LLVM_PROFILE_SIGNAL_DUMP=SIGUSR1 LLVM_PROFILE_FILE=app.profraw ./app
+
+When the process receives the specified signal, the runtime writes a snapshot
+of the current in-memory profile counters to disk. The dump is performed in a
+dedicated background thread to guarantee async-signal safety.
+
+**File naming for signal dumps.** Each signal-triggered dump produces a
+separate file. A dump counter (``.1``, ``.2``, ...) is appended to the
+configured profile filename. For example, if the profile file is set to
+``app.profraw``, successive signal dumps produce ``app.profraw.1``,
+``app.profraw.2``, and so on.
+
+**Concurrency.** If a signal is received while a previous dump is still
+in progress, the later signal is dropped (the signal handler is
+non-reentrant). The background thread and the normal at-exit dump are
+independent in non-continuous mode. In continuous mode (``%c`` specifier
+or ``-fprofile-continuous``), signal-triggered dumps operate on a
+snapshot of the counters and do not interfere with the continuous sync.
+
+**API.** The signal dumper can also be controlled programmatically:
+
+.. code-block:: c
+
+    #include "profile/instr_prof_interface.h"
+
+    // Register SIGUSR1 for profile dumping.
+    __llvm_profile_register_signal_dumper(SIGUSR1);
+
+    // Unregister the signal handler and stop the background thread.
+    __llvm_profile_unregister_signal_dumper();
+
+The ``__llvm_profile_register_signal_dumper`` and
+``__llvm_profile_unregister_signal_dumper`` functions are no-ops when
+profiling is not enabled (they are replaced by ``(0)`` and a no-op
+respectively).
+
+**Availability.** Signal-triggered profile dumping is supported on Linux,
+macOS, FreeBSD, and NetBSD. It requires POSIX signals and pthreads.
+It is not supported in bare-metal or freestanding environments.
+
+.. code-block:: console
+
+    # Example: trigger a profile dump of a running service
+    $ LLVM_PROFILE_FILE=service.profraw LLVM_PROFILE_SIGNAL_DUMP=SIGUSR1 ./service &
+    $ kill -SIGUSR1 $(pgrep service)
+    $ # A file service.profraw.1 is now available.
+
 Disabling Instrumentation
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 

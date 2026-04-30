@@ -1,0 +1,15 @@
+// RUN: %clang_profgen -o %t -lpthread %S/Inputs/instrprof-signal-dump.c
+// RUN: rm -rf %t.profraw*
+// RUN: env LLVM_PROFILE_FILE=%t.profraw LLVM_PROFILE_VERBOSE=1 \
+// RUN:   LLVM_PROFILE_SIGNAL_DUMP=SIGUSR1 %run %t 0 &
+// RUN: BGPID=$!
+// RUN: sleep 1
+// RUN: kill -SIGUSR1 $BGPID
+// RUN: sleep 2
+// RUN: kill $BGPID
+// RUN: wait $BGPID
+// RUN: test -s %t.profraw.1
+// RUN: llvm-profdata show --counts %t.profraw.1 | FileCheck %s
+
+// CHECK: Total functions
+// CHECK: Total count

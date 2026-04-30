@@ -90,6 +90,7 @@ if (NOT COMPILER_RT_PROFILE_BAREMETAL)
     GCDAProfiling.c
     InstrProfilingFile.c
     InstrProfilingRuntime.cpp
+    InstrProfilingSignal.c
     InstrProfilingUtil.c
     InstrProfilingValue.c
     )

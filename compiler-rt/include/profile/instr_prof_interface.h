@@ -73,11 +73,36 @@ void __llvm_profile_reset_counters(void);
  */
 int __llvm_profile_dump(void);
 
+/*!
+ * \brief Register a signal handler that triggers a profile dump.
+ *
+ * When the signal \p signo is delivered to the process, the profile
+ * runtime writes the current in-memory profile counters to a file.
+ * The dump is performed from a dedicated background thread to ensure
+ * async-signal safety.
+ *
+ * Returns 0 on success, non-zero on failure.
+ *
+ * Note: This is a no-op if \c __LLVM_INSTR_PROFILE_GENERATE is not defined.
+ */
+int __llvm_profile_register_signal_dumper(int signo);
+
+/*!
+ * \brief Unregister the signal-triggered profile dumper.
+ *
+ * Restores the default signal handler and stops the background thread.
+ *
+ * Note: This is a no-op if \c __LLVM_INSTR_PROFILE_GENERATE is not defined.
+ */
+void __llvm_profile_unregister_signal_dumper(void);
+
 #else
 
 #define __llvm_profile_set_filename(Name)
 #define __llvm_profile_reset_counters()
 #define __llvm_profile_dump() (0)
+#define __llvm_profile_register_signal_dumper(signo) (0)
+#define __llvm_profile_unregister_signal_dumper()
 
 #endif
 

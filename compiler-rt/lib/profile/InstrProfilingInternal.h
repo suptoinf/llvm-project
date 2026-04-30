@@ -213,4 +213,38 @@ int lprofWriteOneBinaryId(ProfDataWriter *Writer, uint64_t BinaryIdLen,
                           const uint8_t *BinaryIdData,
                           uint64_t BinaryIdPadding);
 
+/*
+ * Signal-triggered profile dumping support.
+ * Defined in InstrProfilingSignal.c.
+ */
+void __llvm_profile_initialize_signal_dumper(void);
+
+/*
+ * Write profile data to a file, bypassing the "already dumped" check.
+ * Used by signal-triggered dumps to allow multiple dumps per process.
+ * Defined in InstrProfilingFile.c.
+ */
+int lprofWriteFileForSignal(const char *OutputName);
+
+/*
+ * Get the length of the filename for a signal-triggered dump, including
+ * the ".N" dump counter suffix.
+ * Defined in InstrProfilingFile.c.
+ */
+int lprofGetSignalDumpFilenameLength(void);
+
+/*
+ * Fill Buf with the filename for a signal-triggered dump. The filename
+ * includes a ".N" suffix where N is the current dump counter.
+ * Defined in InstrProfilingFile.c.
+ */
+const char *lprofGetSignalDumpFilename(char *Buf);
+
+/*
+ * Get and increment the signal dump counter.
+ * Defined in InstrProfilingSignal.c.
+ */
+int lprofGetDumpCounter(void);
+void lprofIncrementDumpCounter(void);
+
 #endif

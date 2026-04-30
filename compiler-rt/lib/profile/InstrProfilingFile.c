@@ -573,6 +573,64 @@ static int writeFile(const char *OutputName) {
   return RetVal;
 }
 
+/* Write profile data for a signal-triggered dump. Bypasses the "already
+ * dumped" and version-mismatch checks in __llvm_profile_write_file, because
+ * signal dumps can happen multiple times. */
+COMPILER_RT_VISIBILITY
+int lprofWriteFileForSignal(const char *OutputName) {
+  /* Check if there is llvm/runtime version mismatch. */
+  if (GET_VERSION(__llvm_profile_get_version()) != INSTR_PROF_RAW_VERSION) {
+    PROF_ERR("Runtime and instrumentation version mismatch : "
+             "expected %d, but get %d\n",
+             INSTR_PROF_RAW_VERSION,
+             (int)GET_VERSION(__llvm_profile_get_version()));
+    return -1;
+  }
+
+  return writeFile(OutputName);
+}
+
+/* Return the length of the signal dump filename, including a ".N" suffix
+ * where N is the dump counter. */
+COMPILER_RT_VISIBILITY
+int lprofGetSignalDumpFilenameLength(void) {
+  int Len = getCurFilenameLength();
+  /* Reserve space for ".dump." + up to 10 digits + null terminator. */
+  Len += 9 + 10 + 1;
+  return Len;
+}
+
+/* Return the filename for a signal-triggered dump, with a ".N" suffix. */
+COMPILER_RT_VISIBILITY
+const char *lprofGetSignalDumpFilename(char *Buf) {
+  const char *Filename;
+
+  Filename = getCurFilename(Buf, /*ForceUseBuf=*/0);
+  if (!Filename)
+    return 0;
+
+  /* If getCurFilename returned the pattern string directly (no
+   * substitution), copy it into the buffer. */
+  if (Filename != Buf) {
+    int PatLen = strlen(Filename);
+    memcpy(Buf, Filename, PatLen);
+    Filename = Buf;
+    Buf += PatLen;
+  } else {
+    Buf += strlen(Filename);
+  }
+
+  /* Append the dump counter suffix: ".N" */
+  int Cnt = lprofGetDumpCounter();
+  if (Cnt < 0)
+    Cnt = 0;
+  int S = snprintf(Buf, 12, ".%d", Cnt + 1);
+  if (S < 0)
+    Buf[0] = '\0';
+
+  return Filename;
+}
+
 #define LPROF_INIT_ONCE_ENV "__LLVM_PROFILE_RT_INIT_ONCE"
 
 static void truncateCurrentFile(void) {
@@ -1137,6 +1195,7 @@ void __llvm_profile_initialize(void) {
   __llvm_profile_initialize_file();
   if (!__llvm_profile_is_continuous_mode_enabled())
     __llvm_profile_register_write_file_atexit();
+  __llvm_profile_initialize_signal_dumper();
 }
 
 /* This API is directly called by the user application code. It has the

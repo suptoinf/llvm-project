@@ -182,6 +182,27 @@ void __llvm_profile_instrument_gpu(uint64_t *Counter, uint64_t *Uniform,
                                    uint64_t Step);
 
 /*!
+ * \brief Register a signal handler that triggers a profile dump.
+ *
+ * When the signal \p Signo is delivered to the process, the profile
+ * runtime will write the current in-memory profile counters to a file.
+ * The dump is performed from a dedicated background thread to ensure
+ * async-signal safety. Multiple signals received during an active dump
+ * are ignored.
+ *
+ * Returns 0 on success, non-zero on failure.
+ */
+int __llvm_profile_register_signal_dumper(int Signo);
+
+/*!
+ * \brief Unregister the signal-triggered profile dumper.
+ *
+ * Restores the signal handler to its default behavior and stops the
+ * background thread. Pending dumps are discarded.
+ */
+void __llvm_profile_unregister_signal_dumper(void);
+
+/*!
  * \brief Write instrumentation data to the current file.
  *
  * Writes to the file with the last name given to \a *
@@ -190,6 +211,7 @@ void __llvm_profile_instrument_gpu(uint64_t *Counter, uint64_t *Uniform,
  * or if that's not set, the last name set to INSTR_PROF_PROFILE_NAME_VAR,
  * or if that's not set,  \c "default.profraw".
  */
+
 int __llvm_profile_write_file(void);
 
 /*!
